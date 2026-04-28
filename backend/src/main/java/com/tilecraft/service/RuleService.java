@@ -34,9 +34,8 @@ public class RuleService {
         
         int enhancedFarmCount = 0;
         int normalFarmCount = 0;
-        int activeFactoryCount = 0;
-        int shutdownFactoryCount = 0;
-        List<String> shutdownFactoryPositions = new ArrayList<>();
+        List<GridCell> poweredFactories = new ArrayList<>();
+        List<GridCell> unpoweredFactories = new ArrayList<>();
         
         for (GridCell cell : cells) {
             if (cell.getType() == GridCell.CellType.FARM) {
@@ -51,22 +50,43 @@ public class RuleService {
             
             if (cell.getType() == GridCell.CellType.FACTORY) {
                 boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
-                if (!hasAdjacentPower) {
-                    cell.setStatus(GridCell.CellStatus.SHUTDOWN);
-                    shutdownFactoryCount++;
-                    shutdownFactoryPositions.add(String.format("(%d,%d)", cell.getX(), cell.getY()));
+                if (hasAdjacentPower) {
+                    poweredFactories.add(cell);
                 } else {
-                    activeFactoryCount++;
+                    unpoweredFactories.add(cell);
                 }
             }
         }
         
         int farmOutput = (normalFarmCount * FARM_BASE_OUTPUT) + (enhancedFarmCount * FARM_BASE_OUTPUT * 2);
         
-        int factoryConsumption = activeFactoryCount * FACTORY_FOOD_CONSUMPTION;
+        int availableFood = currentFood + farmOutput;
+        int requiredConsumption = poweredFactories.size() * FACTORY_FOOD_CONSUMPTION;
         
-        int foodChange = farmOutput - factoryConsumption;
-        int newFood = currentFood + foodChange;
+        int activeFactoryCount = 0;
+        int shutdownFactoryCount = 0;
+        List<String> shutdownFactoryPositions = new ArrayList<>();
+        int factoryConsumption = 0;
+        
+        for (GridCell factory : unpoweredFactories) {
+            factory.setStatus(GridCell.CellStatus.SHUTDOWN);
+            shutdownFactoryCount++;
+            shutdownFactoryPositions.add(String.format("(%d,%d)", factory.getX(), factory.getY()));
+        }
+        
+        if (availableFood >= requiredConsumption) {
+            activeFactoryCount = poweredFactories.size();
+            factoryConsumption = requiredConsumption;
+        } else {
+            for (GridCell factory : poweredFactories) {
+                factory.setStatus(GridCell.CellStatus.SHUTDOWN);
+                shutdownFactoryCount++;
+                shutdownFactoryPositions.add(String.format("(%d,%d)", factory.getX(), factory.getY()));
+            }
+            factoryConsumption = 0;
+        }
+        
+        int newFood = currentFood + farmOutput - factoryConsumption;
         if (newFood < 0) {
             newFood = 0;
         }
@@ -90,8 +110,8 @@ public class RuleService {
         
         int enhancedFarmCount = 0;
         int normalFarmCount = 0;
-        int activeFactoryCount = 0;
-        int shutdownFactoryCount = 0;
+        int poweredFactoryCount = 0;
+        int unpoweredFactoryCount = 0;
         
         for (GridCell cell : cells) {
             if (cell.getType() == GridCell.CellType.FARM) {
@@ -106,15 +126,32 @@ public class RuleService {
             if (cell.getType() == GridCell.CellType.FACTORY) {
                 boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
                 if (hasAdjacentPower) {
-                    activeFactoryCount++;
+                    poweredFactoryCount++;
                 } else {
-                    shutdownFactoryCount++;
+                    unpoweredFactoryCount++;
                 }
             }
         }
         
         int expectedFarmOutput = (normalFarmCount * FARM_BASE_OUTPUT) + (enhancedFarmCount * FARM_BASE_OUTPUT * 2);
-        int expectedFactoryConsumption = activeFactoryCount * FACTORY_FOOD_CONSUMPTION;
+        
+        int availableFood = currentFood + expectedFarmOutput;
+        int requiredConsumption = poweredFactoryCount * FACTORY_FOOD_CONSUMPTION;
+        
+        int activeFactoryCount;
+        int shutdownFactoryCount;
+        int expectedFactoryConsumption;
+        
+        if (availableFood >= requiredConsumption) {
+            activeFactoryCount = poweredFactoryCount;
+            shutdownFactoryCount = unpoweredFactoryCount;
+            expectedFactoryConsumption = requiredConsumption;
+        } else {
+            activeFactoryCount = 0;
+            shutdownFactoryCount = poweredFactoryCount + unpoweredFactoryCount;
+            expectedFactoryConsumption = 0;
+        }
+        
         int expectedFoodAfterTurn = currentFood + expectedFarmOutput - expectedFactoryConsumption;
         if (expectedFoodAfterTurn < 0) {
             expectedFoodAfterTurn = 0;
