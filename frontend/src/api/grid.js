@@ -30,8 +30,14 @@ export async function clearCell(x, y) {
   return response.data
 }
 
+export async function advanceTurn() {
+  const response = await api.post('/advance-turn')
+  return response.data
+}
+
 export default {
   getGrid,
   placeCell,
-  clearCell
+  clearCell,
+  advanceTurn
 }

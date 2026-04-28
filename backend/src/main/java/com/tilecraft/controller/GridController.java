@@ -1,7 +1,7 @@
 package com.tilecraft.controller;
 
+import com.tilecraft.dto.GridResponse;
 import com.tilecraft.dto.PlaceCellRequest;
-import com.tilecraft.entity.GridCell;
 import com.tilecraft.service.GridService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +11,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -26,8 +25,8 @@ public class GridController {
     public ResponseEntity<?> getGrid() {
         try {
             Long userId = getCurrentUserId();
-            List<GridCell> grid = gridService.getUserGrid(userId);
-            return ResponseEntity.ok(grid);
+            GridResponse response = gridService.getUserGrid(userId);
+            return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             Map<String, String> error = new HashMap<>();
             error.put("message", e.getMessage());
@@ -39,8 +38,8 @@ public class GridController {
     public ResponseEntity<?> placeCell(@Valid @RequestBody PlaceCellRequest request) {
         try {
             Long userId = getCurrentUserId();
-            List<GridCell> grid = gridService.placeCell(userId, request);
-            return ResponseEntity.ok(grid);
+            GridResponse response = gridService.placeCell(userId, request);
+            return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             Map<String, String> error = new HashMap<>();
             error.put("message", e.getMessage());
@@ -52,8 +51,21 @@ public class GridController {
     public ResponseEntity<?> clearCell(@PathVariable Integer x, @PathVariable Integer y) {
         try {
             Long userId = getCurrentUserId();
-            List<GridCell> grid = gridService.clearCell(userId, x, y);
-            return ResponseEntity.ok(grid);
+            GridResponse response = gridService.clearCell(userId, x, y);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(error);
+        }
+    }
+    
+    @PostMapping("/advance-turn")
+    public ResponseEntity<?> advanceTurn() {
+        try {
+            Long userId = getCurrentUserId();
+            GridResponse response = gridService.advanceTurn(userId);
+            return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             Map<String, String> error = new HashMap<>();
             error.put("message", e.getMessage());

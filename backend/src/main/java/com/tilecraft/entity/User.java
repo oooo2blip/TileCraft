@@ -20,9 +20,21 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime createdAt;
     
+    @Column(nullable = false)
+    private Integer food = 100;
+    
+    @Column(nullable = false)
+    private Integer turn = 1;
+    
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+        if (food == null) {
+            food = 100;
+        }
+        if (turn == null) {
+            turn = 1;
+        }
     }
     
     public User() {}
@@ -62,5 +74,21 @@ public class User {
     
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+    
+    public Integer getFood() {
+        return food;
+    }
+    
+    public void setFood(Integer food) {
+        this.food = food;
+    }
+    
+    public Integer getTurn() {
+        return turn;
+    }
+    
+    public void setTurn(Integer turn) {
+        this.turn = turn;
     }
 }
