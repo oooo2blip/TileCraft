@@ -51,6 +51,40 @@
           </ul>
         </div>
         
+        <div class="preview-box">
+          <h3>下回合预期</h3>
+          <div class="preview-content" v-if="turnPreview">
+            <div class="preview-row">
+              <span class="preview-label">🌾 农场产出:</span>
+              <span class="preview-value positive">+{{ turnPreview.expectedFarmOutput }}</span>
+            </div>
+            <div class="preview-row">
+              <span class="preview-label">🏭 工厂消耗:</span>
+              <span class="preview-value negative">-{{ turnPreview.expectedFactoryConsumption }}</span>
+            </div>
+            <div class="preview-divider"></div>
+            <div class="preview-row summary">
+              <span class="preview-label">预期食物变化:</span>
+              <span class="preview-value" :class="getPreviewChangeClass()">
+                {{ turnPreview.currentFood }} → {{ turnPreview.expectedFoodAfterTurn }}
+              </span>
+            </div>
+            <div class="preview-details" v-if="turnPreview.enhancedFarmCount > 0 || turnPreview.shutdownFactoryCount > 0">
+              <div v-if="turnPreview.enhancedFarmCount > 0" class="detail-item">
+                <span class="detail-icon">🌾</span>
+                <span>增强农田: {{ turnPreview.enhancedFarmCount }} 个 (产出 ×2)</span>
+              </div>
+              <div v-if="turnPreview.shutdownFactoryCount > 0" class="detail-item warning">
+                <span class="detail-icon">⚠️</span>
+                <span>停工工厂: {{ turnPreview.shutdownFactoryCount }} 个 (无电力)</span>
+              </div>
+            </div>
+          </div>
+          <div v-else class="preview-loading">
+            加载中...
+          </div>
+        </div>
+        
         <div class="legend-box">
           <h3>颜色图例</h3>
           <div class="legend-items">
@@ -146,7 +180,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { getGrid, placeCell, advanceTurn } from '../api/grid'
+import { getGrid, placeCell, advanceTurn, getTurnPreview } from '../api/grid'
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -155,6 +189,7 @@ const loading = ref(false)
 const cells = ref([])
 const food = ref(100)
 const turn = ref(1)
+const turnPreview = ref(null)
 const message = ref('')
 const isError = ref(false)
 const isAdvancing = ref(false)
@@ -186,11 +221,28 @@ async function loadGrid() {
     cells.value = response.cells
     food.value = response.food
     turn.value = response.turn
+    await loadTurnPreview()
   } catch (e) {
     showMessage(e.response?.data?.message || '加载地图失败', true)
   } finally {
     loading.value = false
   }
+}
+
+async function loadTurnPreview() {
+  try {
+    turnPreview.value = await getTurnPreview()
+  } catch (e) {
+    console.error('加载预期失败:', e)
+  }
+}
+
+function getPreviewChangeClass() {
+  if (!turnPreview.value) return ''
+  const change = turnPreview.value.expectedFoodAfterTurn - turnPreview.value.currentFood
+  if (change > 0) return 'positive'
+  if (change < 0) return 'negative'
+  return ''
 }
 
 function getCellClass(cell) {
@@ -284,6 +336,7 @@ async function placeSelectedType(type) {
     cells.value = response.cells
     food.value = response.food
     turn.value = response.turn
+    await loadTurnPreview()
     showMessage(`已放置${getTypeLabel(type)}`, false)
   } catch (e) {
     showMessage(e.response?.data?.message || '操作失败', true)
@@ -298,6 +351,7 @@ async function clearCell(cell) {
     cells.value = response.cells
     food.value = response.food
     turn.value = response.turn
+    await loadTurnPreview()
     showMessage('已清除', false)
   } catch (e) {
     showMessage(e.response?.data?.message || '操作失败', true)
@@ -313,12 +367,36 @@ async function handleNextTurn() {
     cells.value = response.cells
     food.value = response.food
     turn.value = response.turn
-    showMessage(`已进入第 ${response.turn} 回合`, false)
+    await loadTurnPreview()
+    
+    const detailMessage = formatTurnResult(response)
+    showDetailMessage(detailMessage)
   } catch (e) {
     showMessage(e.response?.data?.message || '推进回合失败', true)
   } finally {
     isAdvancing.value = false
   }
+}
+
+function formatTurnResult(result) {
+  let message = `回合: ${result.oldTurn} → ${result.newTurn}\n`
+  message += `\n🌾 农场产出: +${result.farmOutput} 食物`
+  message += `\n🏭 工厂消耗: -${result.factoryConsumption} 食物`
+  message += `\n\n🍞 食物变化: ${result.oldFood} → ${result.newFood}`
+  
+  if (result.shutdownFactories && result.shutdownFactories.length > 0) {
+    message += `\n\n⚠️ 停工工厂: ${result.shutdownFactories.join(', ')}`
+  }
+  
+  return message
+}
+
+function showDetailMessage(msg) {
+  message.value = msg
+  isError.value = false
+  setTimeout(() => {
+    message.value = ''
+  }, 8000)
 }
 
 function handleLogout() {
@@ -459,11 +537,92 @@ onMounted(() => {
   gap: 20px;
 }
 
-.toolbar, .rules-box, .legend-box {
+.toolbar, .rules-box, .preview-box, .legend-box {
   background: white;
   border-radius: 12px;
   padding: 20px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+.preview-box {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.preview-box h3 {
+  color: white;
+  margin-bottom: 16px;
+  font-size: 16px;
+}
+
+.preview-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.preview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+
+.preview-row.summary {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  font-weight: bold;
+}
+
+.preview-label {
+  opacity: 0.9;
+}
+
+.preview-value {
+  font-weight: bold;
+}
+
+.preview-value.positive {
+  color: #a8e6cf;
+}
+
+.preview-value.negative {
+  color: #ff8a80;
+}
+
+.preview-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.2);
+  margin: 4px 0;
+}
+
+.preview-details {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.detail-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  opacity: 0.9;
+  margin-bottom: 6px;
+}
+
+.detail-item.warning {
+  color: #ffd54f;
+}
+
+.detail-icon {
+  font-size: 14px;
+}
+
+.preview-loading {
+  text-align: center;
+  opacity: 0.7;
+  font-size: 14px;
 }
 
 .toolbar h3, .rules-box h3, .legend-box h3 {
@@ -679,6 +838,10 @@ onMounted(() => {
   font-size: 14px;
   animation: fadeIn 0.3s;
   z-index: 1000;
+  white-space: pre-line;
+  line-height: 1.6;
+  max-width: 400px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
 }
 
 .message.error {

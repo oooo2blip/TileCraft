@@ -35,9 +35,15 @@ export async function advanceTurn() {
   return response.data
 }
 
+export async function getTurnPreview() {
+  const response = await api.get('/preview')
+  return response.data
+}
+
 export default {
   getGrid,
   placeCell,
   clearCell,
-  advanceTurn
+  advanceTurn,
+  getTurnPreview
 }

@@ -1,5 +1,6 @@
 package com.tilecraft.service;
 
+import com.tilecraft.dto.TurnPreview;
 import com.tilecraft.entity.GridCell;
 import com.tilecraft.repository.GridCellRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +22,7 @@ public class RuleService {
     private GridCellRepository gridCellRepository;
     
     @Transactional
-    public TurnResult advanceTurn(Long userId, int currentFood) {
+    public TurnCalculationResult advanceTurn(Long userId, int currentFood) {
         List<GridCell> cells = gridCellRepository.findByUserId(userId);
         
         Map<String, GridCell> cellMap = new HashMap<>();
@@ -31,20 +32,104 @@ public class RuleService {
             cellMap.put(key, cell);
         }
         
-        int totalFoodChange = 0;
+        int enhancedFarmCount = 0;
+        int normalFarmCount = 0;
+        int activeFactoryCount = 0;
+        int shutdownFactoryCount = 0;
+        List<String> shutdownFactoryPositions = new ArrayList<>();
         
-        int farmOutput = calculateFarmOutput(cells, cellMap);
-        totalFoodChange += farmOutput;
+        for (GridCell cell : cells) {
+            if (cell.getType() == GridCell.CellType.FARM) {
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
+                if (hasAdjacentPower) {
+                    cell.setStatus(GridCell.CellStatus.ENHANCED);
+                    enhancedFarmCount++;
+                } else {
+                    normalFarmCount++;
+                }
+            }
+            
+            if (cell.getType() == GridCell.CellType.FACTORY) {
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
+                if (!hasAdjacentPower) {
+                    cell.setStatus(GridCell.CellStatus.SHUTDOWN);
+                    shutdownFactoryCount++;
+                    shutdownFactoryPositions.add(String.format("(%d,%d)", cell.getX(), cell.getY()));
+                } else {
+                    activeFactoryCount++;
+                }
+            }
+        }
         
-        int factoryConsumption = calculateFactoryConsumption(cells, cellMap);
-        totalFoodChange -= factoryConsumption;
+        int farmOutput = (normalFarmCount * FARM_BASE_OUTPUT) + (enhancedFarmCount * FARM_BASE_OUTPUT * 2);
         
-        int newFood = currentFood + totalFoodChange;
+        int factoryConsumption = activeFactoryCount * FACTORY_FOOD_CONSUMPTION;
+        
+        int foodChange = farmOutput - factoryConsumption;
+        int newFood = currentFood + foodChange;
         if (newFood < 0) {
             newFood = 0;
         }
         
-        return new TurnResult(cells, newFood, farmOutput, factoryConsumption);
+        return new TurnCalculationResult(
+            cells, newFood, farmOutput, factoryConsumption,
+            enhancedFarmCount, normalFarmCount,
+            activeFactoryCount, shutdownFactoryCount,
+            shutdownFactoryPositions
+        );
+    }
+    
+    public TurnPreview calculatePreview(Long userId, int currentFood) {
+        List<GridCell> cells = gridCellRepository.findByUserId(userId);
+        
+        Map<String, GridCell> cellMap = new HashMap<>();
+        for (GridCell cell : cells) {
+            String key = cell.getX() + "," + cell.getY();
+            cellMap.put(key, cell);
+        }
+        
+        int enhancedFarmCount = 0;
+        int normalFarmCount = 0;
+        int activeFactoryCount = 0;
+        int shutdownFactoryCount = 0;
+        
+        for (GridCell cell : cells) {
+            if (cell.getType() == GridCell.CellType.FARM) {
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
+                if (hasAdjacentPower) {
+                    enhancedFarmCount++;
+                } else {
+                    normalFarmCount++;
+                }
+            }
+            
+            if (cell.getType() == GridCell.CellType.FACTORY) {
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
+                if (hasAdjacentPower) {
+                    activeFactoryCount++;
+                } else {
+                    shutdownFactoryCount++;
+                }
+            }
+        }
+        
+        int expectedFarmOutput = (normalFarmCount * FARM_BASE_OUTPUT) + (enhancedFarmCount * FARM_BASE_OUTPUT * 2);
+        int expectedFactoryConsumption = activeFactoryCount * FACTORY_FOOD_CONSUMPTION;
+        int expectedFoodAfterTurn = currentFood + expectedFarmOutput - expectedFactoryConsumption;
+        if (expectedFoodAfterTurn < 0) {
+            expectedFoodAfterTurn = 0;
+        }
+        
+        return new TurnPreview(
+            expectedFarmOutput,
+            expectedFactoryConsumption,
+            currentFood,
+            expectedFoodAfterTurn,
+            activeFactoryCount,
+            shutdownFactoryCount,
+            enhancedFarmCount,
+            normalFarmCount
+        );
     }
     
     public void updateCellStatuses(List<GridCell> cells) {
@@ -70,41 +155,6 @@ public class RuleService {
                 }
             }
         }
-    }
-    
-    private int calculateFarmOutput(List<GridCell> cells, Map<String, GridCell> cellMap) {
-        int totalOutput = 0;
-        
-        for (GridCell cell : cells) {
-            if (cell.getType() == GridCell.CellType.FARM) {
-                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
-                if (hasAdjacentPower) {
-                    totalOutput += FARM_BASE_OUTPUT * 2;
-                    cell.setStatus(GridCell.CellStatus.ENHANCED);
-                } else {
-                    totalOutput += FARM_BASE_OUTPUT;
-                }
-            }
-        }
-        
-        return totalOutput;
-    }
-    
-    private int calculateFactoryConsumption(List<GridCell> cells, Map<String, GridCell> cellMap) {
-        int totalConsumption = 0;
-        
-        for (GridCell cell : cells) {
-            if (cell.getType() == GridCell.CellType.FACTORY) {
-                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
-                if (hasAdjacentPower) {
-                    totalConsumption += FACTORY_FOOD_CONSUMPTION;
-                } else {
-                    cell.setStatus(GridCell.CellStatus.SHUTDOWN);
-                }
-            }
-        }
-        
-        return totalConsumption;
     }
     
     private boolean hasAdjacentPower(GridCell cell, Map<String, GridCell> cellMap) {
@@ -134,17 +184,30 @@ public class RuleService {
         return adjacent;
     }
     
-    public static class TurnResult {
+    public static class TurnCalculationResult {
         private final List<GridCell> cells;
         private final int newFood;
         private final int farmOutput;
         private final int factoryConsumption;
+        private final int enhancedFarmCount;
+        private final int normalFarmCount;
+        private final int activeFactoryCount;
+        private final int shutdownFactoryCount;
+        private final List<String> shutdownFactoryPositions;
         
-        public TurnResult(List<GridCell> cells, int newFood, int farmOutput, int factoryConsumption) {
+        public TurnCalculationResult(List<GridCell> cells, int newFood, int farmOutput, 
+                                      int factoryConsumption, int enhancedFarmCount, int normalFarmCount,
+                                      int activeFactoryCount, int shutdownFactoryCount,
+                                      List<String> shutdownFactoryPositions) {
             this.cells = cells;
             this.newFood = newFood;
             this.farmOutput = farmOutput;
             this.factoryConsumption = factoryConsumption;
+            this.enhancedFarmCount = enhancedFarmCount;
+            this.normalFarmCount = normalFarmCount;
+            this.activeFactoryCount = activeFactoryCount;
+            this.shutdownFactoryCount = shutdownFactoryCount;
+            this.shutdownFactoryPositions = shutdownFactoryPositions;
         }
         
         public List<GridCell> getCells() {
@@ -161,6 +224,26 @@ public class RuleService {
         
         public int getFactoryConsumption() {
             return factoryConsumption;
+        }
+        
+        public int getEnhancedFarmCount() {
+            return enhancedFarmCount;
+        }
+        
+        public int getNormalFarmCount() {
+            return normalFarmCount;
+        }
+        
+        public int getActiveFactoryCount() {
+            return activeFactoryCount;
+        }
+        
+        public int getShutdownFactoryCount() {
+            return shutdownFactoryCount;
+        }
+        
+        public List<String> getShutdownFactoryPositions() {
+            return shutdownFactoryPositions;
         }
     }
 }
