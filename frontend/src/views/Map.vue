@@ -5,7 +5,20 @@
         <h1 class="logo">TileCraft</h1>
         <span class="user-info">欢迎, {{ authStore.username }}</span>
       </div>
-      <button class="logout-btn" @click="handleLogout">退出登录</button>
+      <div class="game-stats">
+        <div class="stat-item">
+          <span class="stat-label">回合</span>
+          <span class="stat-value">{{ turn }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">🍞 食物</span>
+          <span class="stat-value food-value">{{ food }}</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button class="next-turn-btn" @click="handleNextTurn">下一回合</button>
+        <button class="logout-btn" @click="handleLogout">退出登录</button>
+      </div>
     </header>
     
     <div class="main-content">
@@ -21,14 +34,20 @@
         <div class="rules-box">
           <h3>游戏规则</h3>
           <ul class="rules-list">
-            <li>🌾 <strong>农田</strong>: 相邻有电站时进入增强状态</li>
-            <li>⚡ <strong>电站</strong>: 为周围格子提供电力</li>
-            <li>🏭 <strong>工厂</strong>: 
+            <li>🌾 <strong>农田</strong>: 
               <ul>
-                <li>无电力时停工</li>
-                <li>周围有农田会消耗农田</li>
+                <li>每回合产出 +10 食物</li>
+                <li>相邻有电站时产出翻倍 (+20)</li>
               </ul>
             </li>
+            <li>⚡ <strong>电站</strong>: 为相邻格子提供电力激活</li>
+            <li>🏭 <strong>工厂</strong>: 
+              <ul>
+                <li>每回合消耗 5 食物</li>
+                <li>无电力时停工（不消耗也不产出）</li>
+              </ul>
+            </li>
+            <li>⏭️ <strong>回合</strong>: 点击"下一回合"执行所有计算</li>
           </ul>
         </div>
         
@@ -127,15 +146,18 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { getGrid, placeCell } from '../api/grid'
+import { getGrid, placeCell, advanceTurn } from '../api/grid'
 
 const authStore = useAuthStore()
 const router = useRouter()
 
 const loading = ref(false)
 const cells = ref([])
+const food = ref(100)
+const turn = ref(1)
 const message = ref('')
 const isError = ref(false)
+const isAdvancing = ref(false)
 
 const showMenu = ref(false)
 const selectedCell = ref(null)
@@ -160,7 +182,10 @@ const sortedCells = computed(() => {
 async function loadGrid() {
   loading.value = true
   try {
-    cells.value = await getGrid()
+    const response = await getGrid()
+    cells.value = response.cells
+    food.value = response.food
+    turn.value = response.turn
   } catch (e) {
     showMessage(e.response?.data?.message || '加载地图失败', true)
   } finally {
@@ -255,7 +280,10 @@ async function placeSelectedType(type) {
   if (!selectedCell.value) return
   
   try {
-    cells.value = await placeCell(selectedCell.value.x, selectedCell.value.y, type)
+    const response = await placeCell(selectedCell.value.x, selectedCell.value.y, type)
+    cells.value = response.cells
+    food.value = response.food
+    turn.value = response.turn
     showMessage(`已放置${getTypeLabel(type)}`, false)
   } catch (e) {
     showMessage(e.response?.data?.message || '操作失败', true)
@@ -266,10 +294,30 @@ async function placeSelectedType(type) {
 
 async function clearCell(cell) {
   try {
-    cells.value = await placeCell(cell.x, cell.y, 'EMPTY')
+    const response = await placeCell(cell.x, cell.y, 'EMPTY')
+    cells.value = response.cells
+    food.value = response.food
+    turn.value = response.turn
     showMessage('已清除', false)
   } catch (e) {
     showMessage(e.response?.data?.message || '操作失败', true)
+  }
+}
+
+async function handleNextTurn() {
+  if (isAdvancing.value) return
+  
+  isAdvancing.value = true
+  try {
+    const response = await advanceTurn()
+    cells.value = response.cells
+    food.value = response.food
+    turn.value = response.turn
+    showMessage(`已进入第 ${response.turn} 回合`, false)
+  } catch (e) {
+    showMessage(e.response?.data?.message || '推进回合失败', true)
+  } finally {
+    isAdvancing.value = false
   }
 }
 
@@ -324,6 +372,62 @@ onMounted(() => {
 .user-info {
   color: #666;
   font-size: 14px;
+}
+
+.game-stats {
+  display: flex;
+  gap: 32px;
+  align-items: center;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #999;
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: bold;
+  color: #333;
+}
+
+.stat-value.food-value {
+  color: #e67e22;
+}
+
+.header-right {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.next-turn-btn {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: bold;
+  transition: all 0.3s;
+}
+
+.next-turn-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.next-turn-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .logout-btn {

@@ -6,11 +6,15 @@ public class JwtResponse {
     private String type = "Bearer";
     private Long userId;
     private String username;
+    private Integer food;
+    private Integer turn;
     
-    public JwtResponse(String token, Long userId, String username) {
+    public JwtResponse(String token, Long userId, String username, Integer food, Integer turn) {
         this.token = token;
         this.userId = userId;
         this.username = username;
+        this.food = food;
+        this.turn = turn;
     }
     
     public String getToken() {
@@ -43,5 +47,21 @@ public class JwtResponse {
     
     public void setUsername(String username) {
         this.username = username;
+    }
+    
+    public Integer getFood() {
+        return food;
+    }
+    
+    public void setFood(Integer food) {
+        this.food = food;
+    }
+    
+    public Integer getTurn() {
+        return turn;
+    }
+    
+    public void setTurn(Integer turn) {
+        this.turn = turn;
     }
 }

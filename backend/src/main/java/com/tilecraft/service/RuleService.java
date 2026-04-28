@@ -14,11 +14,14 @@ import java.util.Map;
 @Service
 public class RuleService {
     
+    private static final int FARM_BASE_OUTPUT = 10;
+    private static final int FACTORY_FOOD_CONSUMPTION = 5;
+    
     @Autowired
     private GridCellRepository gridCellRepository;
     
     @Transactional
-    public List<GridCell> applyRules(Long userId) {
+    public TurnResult advanceTurn(Long userId, int currentFood) {
         List<GridCell> cells = gridCellRepository.findByUserId(userId);
         
         Map<String, GridCell> cellMap = new HashMap<>();
@@ -28,59 +31,86 @@ public class RuleService {
             cellMap.put(key, cell);
         }
         
-        applyFactoryConsumeRule(cells, cellMap);
+        int totalFoodChange = 0;
         
-        cells = gridCellRepository.findByUserId(userId);
-        cellMap.clear();
+        int farmOutput = calculateFarmOutput(cells, cellMap);
+        totalFoodChange += farmOutput;
+        
+        int factoryConsumption = calculateFactoryConsumption(cells, cellMap);
+        totalFoodChange -= factoryConsumption;
+        
+        int newFood = currentFood + totalFoodChange;
+        if (newFood < 0) {
+            newFood = 0;
+        }
+        
+        return new TurnResult(cells, newFood, farmOutput, factoryConsumption);
+    }
+    
+    public void updateCellStatuses(List<GridCell> cells) {
+        Map<String, GridCell> cellMap = new HashMap<>();
         for (GridCell cell : cells) {
             cell.setStatus(GridCell.CellStatus.NORMAL);
             String key = cell.getX() + "," + cell.getY();
             cellMap.put(key, cell);
         }
         
-        applyStatusRules(cells, cellMap);
-        
-        return cells;
-    }
-    
-    private void applyFactoryConsumeRule(List<GridCell> cells, Map<String, GridCell> cellMap) {
-        List<GridCell> factories = cells.stream()
-                .filter(c -> c.getType() == GridCell.CellType.FACTORY)
-                .toList();
-        
-        for (GridCell factory : factories) {
-            List<GridCell> adjacentFarms = getAdjacentCells(factory, cellMap).stream()
-                    .filter(c -> c.getType() == GridCell.CellType.FARM)
-                    .toList();
-            
-            if (!adjacentFarms.isEmpty()) {
-                GridCell farmToConsume = adjacentFarms.get(0);
-                farmToConsume.setType(GridCell.CellType.EMPTY);
-                gridCellRepository.save(farmToConsume);
-            }
-        }
-    }
-    
-    private void applyStatusRules(List<GridCell> cells, Map<String, GridCell> cellMap) {
         for (GridCell cell : cells) {
             if (cell.getType() == GridCell.CellType.FARM) {
-                boolean hasAdjacentPower = getAdjacentCells(cell, cellMap).stream()
-                        .anyMatch(c -> c.getType() == GridCell.CellType.POWER);
-                
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
                 if (hasAdjacentPower) {
                     cell.setStatus(GridCell.CellStatus.ENHANCED);
                 }
             }
             
             if (cell.getType() == GridCell.CellType.FACTORY) {
-                boolean hasAdjacentPower = getAdjacentCells(cell, cellMap).stream()
-                        .anyMatch(c -> c.getType() == GridCell.CellType.POWER);
-                
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
                 if (!hasAdjacentPower) {
                     cell.setStatus(GridCell.CellStatus.SHUTDOWN);
                 }
             }
         }
+    }
+    
+    private int calculateFarmOutput(List<GridCell> cells, Map<String, GridCell> cellMap) {
+        int totalOutput = 0;
+        
+        for (GridCell cell : cells) {
+            if (cell.getType() == GridCell.CellType.FARM) {
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
+                if (hasAdjacentPower) {
+                    totalOutput += FARM_BASE_OUTPUT * 2;
+                    cell.setStatus(GridCell.CellStatus.ENHANCED);
+                } else {
+                    totalOutput += FARM_BASE_OUTPUT;
+                }
+            }
+        }
+        
+        return totalOutput;
+    }
+    
+    private int calculateFactoryConsumption(List<GridCell> cells, Map<String, GridCell> cellMap) {
+        int totalConsumption = 0;
+        
+        for (GridCell cell : cells) {
+            if (cell.getType() == GridCell.CellType.FACTORY) {
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
+                if (hasAdjacentPower) {
+                    totalConsumption += FACTORY_FOOD_CONSUMPTION;
+                } else {
+                    cell.setStatus(GridCell.CellStatus.SHUTDOWN);
+                }
+            }
+        }
+        
+        return totalConsumption;
+    }
+    
+    private boolean hasAdjacentPower(GridCell cell, Map<String, GridCell> cellMap) {
+        List<GridCell> adjacentCells = getAdjacentCells(cell, cellMap);
+        return adjacentCells.stream()
+                .anyMatch(c -> c.getType() == GridCell.CellType.POWER);
     }
     
     private List<GridCell> getAdjacentCells(GridCell cell, Map<String, GridCell> cellMap) {
@@ -102,5 +132,35 @@ public class RuleService {
         }
         
         return adjacent;
+    }
+    
+    public static class TurnResult {
+        private final List<GridCell> cells;
+        private final int newFood;
+        private final int farmOutput;
+        private final int factoryConsumption;
+        
+        public TurnResult(List<GridCell> cells, int newFood, int farmOutput, int factoryConsumption) {
+            this.cells = cells;
+            this.newFood = newFood;
+            this.farmOutput = farmOutput;
+            this.factoryConsumption = factoryConsumption;
+        }
+        
+        public List<GridCell> getCells() {
+            return cells;
+        }
+        
+        public int getNewFood() {
+            return newFood;
+        }
+        
+        public int getFarmOutput() {
+            return farmOutput;
+        }
+        
+        public int getFactoryConsumption() {
+            return factoryConsumption;
+        }
     }
 }

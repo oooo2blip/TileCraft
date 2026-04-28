@@ -1,8 +1,11 @@
 package com.tilecraft.service;
 
+import com.tilecraft.dto.GridResponse;
 import com.tilecraft.dto.PlaceCellRequest;
 import com.tilecraft.entity.GridCell;
+import com.tilecraft.entity.User;
 import com.tilecraft.repository.GridCellRepository;
+import com.tilecraft.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,9 +22,12 @@ public class GridService {
     private GridCellRepository gridCellRepository;
     
     @Autowired
+    private UserRepository userRepository;
+    
+    @Autowired
     private RuleService ruleService;
     
-    public List<GridCell> getUserGrid(Long userId) {
+    public GridResponse getUserGrid(Long userId) {
         List<GridCell> cells = gridCellRepository.findByUserId(userId);
         
         if (cells.isEmpty()) {
@@ -29,7 +35,12 @@ public class GridService {
             cells = gridCellRepository.findByUserId(userId);
         }
         
-        return cells;
+        ruleService.updateCellStatuses(cells);
+        
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        
+        return new GridResponse(cells, user.getFood(), user.getTurn());
     }
     
     @Transactional
@@ -43,7 +54,7 @@ public class GridService {
     }
     
     @Transactional
-    public List<GridCell> placeCell(Long userId, PlaceCellRequest request) {
+    public GridResponse placeCell(Long userId, PlaceCellRequest request) {
         Optional<GridCell> cellOpt = gridCellRepository.findByUserIdAndXAndY(userId, request.getX(), request.getY());
         
         if (cellOpt.isEmpty()) {
@@ -65,11 +76,11 @@ public class GridService {
         
         gridCellRepository.save(cell);
         
-        return ruleService.applyRules(userId);
+        return getUserGrid(userId);
     }
     
     @Transactional
-    public List<GridCell> clearCell(Long userId, Integer x, Integer y) {
+    public GridResponse clearCell(Long userId, Integer x, Integer y) {
         Optional<GridCell> cellOpt = gridCellRepository.findByUserIdAndXAndY(userId, x, y);
         
         if (cellOpt.isEmpty()) {
@@ -80,6 +91,20 @@ public class GridService {
         cell.setType(GridCell.CellType.EMPTY);
         gridCellRepository.save(cell);
         
-        return ruleService.applyRules(userId);
+        return getUserGrid(userId);
+    }
+    
+    @Transactional
+    public GridResponse advanceTurn(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        
+        RuleService.TurnResult result = ruleService.advanceTurn(userId, user.getFood());
+        
+        user.setFood(result.getNewFood());
+        user.setTurn(user.getTurn() + 1);
+        userRepository.save(user);
+        
+        return new GridResponse(result.getCells(), user.getFood(), user.getTurn());
     }
 }

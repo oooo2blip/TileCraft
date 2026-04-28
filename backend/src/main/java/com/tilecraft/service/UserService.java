@@ -39,7 +39,7 @@ public class UserService {
         
         String token = jwtTokenUtil.generateToken(user.getUsername(), user.getId());
         
-        return new JwtResponse(token, user.getId(), user.getUsername());
+        return new JwtResponse(token, user.getId(), user.getUsername(), user.getFood(), user.getTurn());
     }
     
     public JwtResponse login(LoginRequest request) {
@@ -57,7 +57,7 @@ public class UserService {
         
         String token = jwtTokenUtil.generateToken(user.getUsername(), user.getId());
         
-        return new JwtResponse(token, user.getId(), user.getUsername());
+        return new JwtResponse(token, user.getId(), user.getUsername(), user.getFood(), user.getTurn());
     }
     
     public User findById(Long id) {
