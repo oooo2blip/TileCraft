@@ -2,6 +2,8 @@ package com.tilecraft.controller;
 
 import com.tilecraft.dto.GridResponse;
 import com.tilecraft.dto.PlaceCellRequest;
+import com.tilecraft.dto.TurnAdvanceResult;
+import com.tilecraft.dto.TurnPreview;
 import com.tilecraft.service.GridService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +29,19 @@ public class GridController {
             Long userId = getCurrentUserId();
             GridResponse response = gridService.getUserGrid(userId);
             return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(error);
+        }
+    }
+    
+    @GetMapping("/preview")
+    public ResponseEntity<?> getTurnPreview() {
+        try {
+            Long userId = getCurrentUserId();
+            TurnPreview preview = gridService.getTurnPreview(userId);
+            return ResponseEntity.ok(preview);
         } catch (RuntimeException e) {
             Map<String, String> error = new HashMap<>();
             error.put("message", e.getMessage());
@@ -64,8 +79,8 @@ public class GridController {
     public ResponseEntity<?> advanceTurn() {
         try {
             Long userId = getCurrentUserId();
-            GridResponse response = gridService.advanceTurn(userId);
-            return ResponseEntity.ok(response);
+            TurnAdvanceResult result = gridService.advanceTurn(userId);
+            return ResponseEntity.ok(result);
         } catch (RuntimeException e) {
             Map<String, String> error = new HashMap<>();
             error.put("message", e.getMessage());

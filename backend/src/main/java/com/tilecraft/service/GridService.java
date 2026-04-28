@@ -2,6 +2,8 @@ package com.tilecraft.service;
 
 import com.tilecraft.dto.GridResponse;
 import com.tilecraft.dto.PlaceCellRequest;
+import com.tilecraft.dto.TurnAdvanceResult;
+import com.tilecraft.dto.TurnPreview;
 import com.tilecraft.entity.GridCell;
 import com.tilecraft.entity.User;
 import com.tilecraft.repository.GridCellRepository;
@@ -76,7 +78,12 @@ public class GridService {
         
         gridCellRepository.save(cell);
         
-        return getUserGrid(userId);
+        List<GridCell> cells = gridCellRepository.findByUserId(userId);
+        
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        
+        return new GridResponse(cells, user.getFood(), user.getTurn());
     }
     
     @Transactional
@@ -91,20 +98,47 @@ public class GridService {
         cell.setType(GridCell.CellType.EMPTY);
         gridCellRepository.save(cell);
         
-        return getUserGrid(userId);
-    }
-    
-    @Transactional
-    public GridResponse advanceTurn(Long userId) {
+        List<GridCell> cells = gridCellRepository.findByUserId(userId);
+        
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
         
-        RuleService.TurnResult result = ruleService.advanceTurn(userId, user.getFood());
+        return new GridResponse(cells, user.getFood(), user.getTurn());
+    }
+    
+    @Transactional
+    public TurnAdvanceResult advanceTurn(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        
+        int oldTurn = user.getTurn();
+        int oldFood = user.getFood();
+        
+        RuleService.TurnCalculationResult result = ruleService.advanceTurn(userId, user.getFood());
         
         user.setFood(result.getNewFood());
         user.setTurn(user.getTurn() + 1);
         userRepository.save(user);
         
-        return new GridResponse(result.getCells(), user.getFood(), user.getTurn());
+        TurnAdvanceResult advanceResult = new TurnAdvanceResult();
+        advanceResult.setCells(result.getCells());
+        advanceResult.setFood(user.getFood());
+        advanceResult.setTurn(user.getTurn());
+        advanceResult.setOldTurn(oldTurn);
+        advanceResult.setNewTurn(user.getTurn());
+        advanceResult.setOldFood(oldFood);
+        advanceResult.setNewFood(user.getFood());
+        advanceResult.setFarmOutput(result.getFarmOutput());
+        advanceResult.setFactoryConsumption(result.getFactoryConsumption());
+        advanceResult.setShutdownFactories(result.getShutdownFactoryPositions());
+        
+        return advanceResult;
+    }
+    
+    public TurnPreview getTurnPreview(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        
+        return ruleService.calculatePreview(userId, user.getFood());
     }
 }
