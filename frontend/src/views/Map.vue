@@ -1,5 +1,5 @@
 <template>
-  <div class="map-container">
+  <div class="map-container" @click="closeMenu">
     <header class="header">
       <div class="header-left">
         <h1 class="logo">TileCraft</h1>
@@ -11,40 +11,10 @@
     <div class="main-content">
       <aside class="sidebar">
         <div class="toolbar">
-          <h3>选择放置类型</h3>
-          <div class="tool-buttons">
-            <button 
-              class="tool-btn" 
-              :class="{ active: selectedType === 'FARM' }"
-              @click="selectedType = 'FARM'"
-            >
-              <span class="icon farm-icon">🌾</span>
-              <span class="label">农田</span>
-            </button>
-            <button 
-              class="tool-btn" 
-              :class="{ active: selectedType === 'POWER' }"
-              @click="selectedType = 'POWER'"
-            >
-              <span class="icon power-icon">⚡</span>
-              <span class="label">电站</span>
-            </button>
-            <button 
-              class="tool-btn" 
-              :class="{ active: selectedType === 'FACTORY' }"
-              @click="selectedType = 'FACTORY'"
-            >
-              <span class="icon factory-icon">🏭</span>
-              <span class="label">工厂</span>
-            </button>
-            <button 
-              class="tool-btn" 
-              :class="{ active: selectedType === 'EMPTY' }"
-              @click="selectedType = 'EMPTY'"
-            >
-              <span class="icon empty-icon">🗑️</span>
-              <span class="label">清除</span>
-            </button>
+          <h3>操作提示</h3>
+          <div class="tips">
+            <p>🌾 点击<span class="highlight">空格子</span>选择放置类型</p>
+            <p>🗑️ 点击<span class="highlight">已放置的格子</span>直接清除</p>
           </div>
         </div>
         
@@ -95,16 +65,53 @@
       
       <main class="grid-area">
         <div v-if="loading" class="loading">加载中...</div>
-        <div v-else class="grid-container">
+        <div v-else class="grid-container" ref="gridContainerRef">
           <div 
             v-for="cell in sortedCells" 
             :key="`${cell.x}-${cell.y}`"
             class="cell"
             :class="getCellClass(cell)"
-            @click="handleCellClick(cell)"
+            @click.stop="handleCellClick(cell, $event)"
             :title="getCellTitle(cell)"
           >
             <span class="cell-icon">{{ getCellIcon(cell) }}</span>
+          </div>
+          
+          <div 
+            v-if="showMenu && selectedCell"
+            class="place-menu"
+            :style="menuStyle"
+            @click.stop
+          >
+            <h4>选择放置类型</h4>
+            <button 
+              class="menu-item"
+              @click="placeSelectedType('FARM')"
+            >
+              <span class="icon">🌾</span>
+              <span>农田</span>
+            </button>
+            <button 
+              class="menu-item"
+              @click="placeSelectedType('POWER')"
+            >
+              <span class="icon">⚡</span>
+              <span>电站</span>
+            </button>
+            <button 
+              class="menu-item"
+              @click="placeSelectedType('FACTORY')"
+            >
+              <span class="icon">🏭</span>
+              <span>工厂</span>
+            </button>
+            <button 
+              class="menu-item cancel"
+              @click="closeMenu"
+            >
+              <span class="icon">✕</span>
+              <span>取消</span>
+            </button>
           </div>
         </div>
       </main>
@@ -127,9 +134,13 @@ const router = useRouter()
 
 const loading = ref(false)
 const cells = ref([])
-const selectedType = ref('FARM')
 const message = ref('')
 const isError = ref(false)
+
+const showMenu = ref(false)
+const selectedCell = ref(null)
+const menuStyle = ref({})
+const gridContainerRef = ref(null)
 
 const GRID_SIZE = 20
 
@@ -185,6 +196,11 @@ function getCellTitle(cell) {
   if (cell.status !== 'NORMAL') {
     title += `\n状态: ${getStatusLabel(cell.status)}`
   }
+  if (cell.type === 'EMPTY') {
+    title += '\n点击选择放置类型'
+  } else {
+    title += '\n点击清除'
+  }
   return title
 }
 
@@ -207,10 +223,51 @@ function getStatusLabel(status) {
   return labels[status] || status
 }
 
-async function handleCellClick(cell) {
+function handleCellClick(cell, event) {
+  if (cell.type === 'EMPTY') {
+    showPlaceMenu(cell, event)
+  } else {
+    clearCell(cell)
+  }
+}
+
+function showPlaceMenu(cell, event) {
+  selectedCell.value = cell
+  showMenu.value = true
+  
+  const cellSize = 30
+  const gap = 2
+  const x = cell.x * (cellSize + gap)
+  const y = cell.y * (cellSize + gap)
+  
+  menuStyle.value = {
+    left: `${x + cellSize + 10}px`,
+    top: `${y}px`
+  }
+}
+
+function closeMenu() {
+  showMenu.value = false
+  selectedCell.value = null
+}
+
+async function placeSelectedType(type) {
+  if (!selectedCell.value) return
+  
   try {
-    cells.value = await placeCell(cell.x, cell.y, selectedType.value)
-    showMessage('操作成功', false)
+    cells.value = await placeCell(selectedCell.value.x, selectedCell.value.y, type)
+    showMessage(`已放置${getTypeLabel(type)}`, false)
+  } catch (e) {
+    showMessage(e.response?.data?.message || '操作失败', true)
+  } finally {
+    closeMenu()
+  }
+}
+
+async function clearCell(cell) {
+  try {
+    cells.value = await placeCell(cell.x, cell.y, 'EMPTY')
+    showMessage('已清除', false)
   } catch (e) {
     showMessage(e.response?.data?.message || '操作失败', true)
   }
@@ -311,41 +368,18 @@ onMounted(() => {
   color: #333;
 }
 
-.tool-buttons {
+.tips {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.tool-btn {
-  display: flex;
-  align-items: center;
   gap: 12px;
-  padding: 14px;
-  border: 2px solid #eee;
-  border-radius: 8px;
-  background: white;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.tool-btn:hover {
-  border-color: #667eea;
-}
-
-.tool-btn.active {
-  border-color: #667eea;
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-}
-
-.icon {
-  font-size: 24px;
-}
-
-.label {
   font-size: 14px;
-  font-weight: 600;
-  color: #333;
+  color: #555;
+  line-height: 1.6;
+}
+
+.highlight {
+  color: #667eea;
+  font-weight: bold;
 }
 
 .rules-list {
@@ -413,6 +447,7 @@ onMounted(() => {
   background: rgba(0, 0, 0, 0.2);
   padding: 8px;
   border-radius: 8px;
+  position: relative;
 }
 
 .cell {
@@ -461,6 +496,58 @@ onMounted(() => {
   opacity: 0.7;
 }
 
+.place-menu {
+  position: absolute;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+  padding: 12px;
+  z-index: 100;
+  min-width: 140px;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.place-menu h4 {
+  margin: 0 0 10px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eee;
+  font-size: 13px;
+  color: #666;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s;
+  font-size: 14px;
+  color: #333;
+}
+
+.menu-item:hover {
+  background: #f5f5f5;
+}
+
+.menu-item.cancel {
+  color: #999;
+  margin-top: 4px;
+}
+
+.menu-item.cancel:hover {
+  color: #666;
+  background: #fafafa;
+}
+
+.menu-item .icon {
+  font-size: 18px;
+}
+
 @keyframes pulse {
   0%, 100% { box-shadow: 0 0 5px rgba(255, 215, 0, 0.5); }
   50% { box-shadow: 0 0 15px rgba(255, 215, 0, 0.8); }
@@ -469,6 +556,11 @@ onMounted(() => {
 @keyframes glow {
   0%, 100% { box-shadow: 0 0 5px rgba(255, 152, 0, 0.5); }
   50% { box-shadow: 0 0 15px rgba(255, 152, 0, 0.8); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 .message {
@@ -487,10 +579,5 @@ onMounted(() => {
 
 .message.error {
   background: #e74c3c;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateX(-50%) translateY(20px); }
-  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 </style>
