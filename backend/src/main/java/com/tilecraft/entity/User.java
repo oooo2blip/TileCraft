@@ -21,7 +21,7 @@ public class User {
     private LocalDateTime createdAt;
     
     @Column(nullable = false)
-    private Integer food = 100;
+    private Integer food = 150;
     
     @Column(nullable = false)
     private Integer turn = 1;
@@ -30,7 +30,7 @@ public class User {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         if (food == null) {
-            food = 100;
+            food = 150;
         }
         if (turn == null) {
             turn = 1;
