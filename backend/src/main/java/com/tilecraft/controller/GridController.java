@@ -88,6 +88,19 @@ public class GridController {
         }
     }
     
+    @PostMapping("/reset")
+    public ResponseEntity<?> resetGame() {
+        try {
+            Long userId = getCurrentUserId();
+            GridResponse response = gridService.resetGame(userId);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(error);
+        }
+    }
+    
     private Long getCurrentUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getCredentials() instanceof Long) {
