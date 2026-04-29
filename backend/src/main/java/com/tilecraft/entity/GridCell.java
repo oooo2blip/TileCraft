@@ -30,6 +30,12 @@ public class GridCell {
     @Transient
     private Integer clusterSize;
     
+    @Transient
+    private Boolean hasFarmCombinationBonus = false;
+    
+    @Transient
+    private Integer powerConsumptionReduction = 0;
+    
     public enum CellType {
         EMPTY,
         FARM,
@@ -106,5 +112,21 @@ public class GridCell {
     
     public void setClusterSize(Integer clusterSize) {
         this.clusterSize = clusterSize;
+    }
+    
+    public Boolean getHasFarmCombinationBonus() {
+        return hasFarmCombinationBonus;
+    }
+    
+    public void setHasFarmCombinationBonus(Boolean hasFarmCombinationBonus) {
+        this.hasFarmCombinationBonus = hasFarmCombinationBonus;
+    }
+    
+    public Integer getPowerConsumptionReduction() {
+        return powerConsumptionReduction;
+    }
+    
+    public void setPowerConsumptionReduction(Integer powerConsumptionReduction) {
+        this.powerConsumptionReduction = powerConsumptionReduction;
     }
 }

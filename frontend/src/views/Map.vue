@@ -144,6 +144,18 @@
             :title="getCellTitle(cell)"
           >
             <span class="cell-icon">{{ getCellIcon(cell) }}</span>
+            <div class="cell-badges" v-if="cell.type === 'FACTORY'">
+              <span 
+                v-if="cell.hasFarmCombinationBonus" 
+                class="badge plus-badge"
+                title="农场组合加成: +10 食物"
+              >+</span>
+              <span 
+                v-if="cell.powerConsumptionReduction > 0" 
+                class="badge minus-badge"
+                :title="'电站消耗减免: -' + cell.powerConsumptionReduction + ' 食物'"
+              >-</span>
+            </div>
           </div>
           
           <div 
@@ -291,6 +303,14 @@ function getCellTitle(cell) {
   }
   if (cell.status !== 'NORMAL') {
     title += `\n状态: ${getStatusLabel(cell.status)}`
+  }
+  if (cell.type === 'FACTORY') {
+    if (cell.hasFarmCombinationBonus) {
+      title += `\n✨ 农场组合加成: +10 食物`
+    }
+    if (cell.powerConsumptionReduction > 0) {
+      title += `\n⚡ 电站消耗减免: -${cell.powerConsumptionReduction} 食物`
+    }
   }
   if (cell.type === 'EMPTY') {
     title += '\n点击选择放置类型'
@@ -742,6 +762,7 @@ onMounted(() => {
   justify-content: center;
   transition: transform 0.2s, box-shadow 0.2s;
   font-size: 16px;
+  position: relative;
 }
 
 .cell:hover {
@@ -776,6 +797,42 @@ onMounted(() => {
 .cell.factory.shutdown {
   background: #607d8b;
   opacity: 0.7;
+}
+
+.cell-badges {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.badge {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: bold;
+  color: white;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  animation: badgePulse 2s infinite;
+}
+
+.badge.plus-badge {
+  background: linear-gradient(135deg, #4caf50, #8bc34a);
+}
+
+.badge.minus-badge {
+  background: linear-gradient(135deg, #ff9800, #ffc107);
+}
+
+@keyframes badgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
 }
 
 .place-menu {
