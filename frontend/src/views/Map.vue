@@ -9,7 +9,7 @@
           <p>目标食物: {{ targetFood }}</p>
         </div>
         <p class="game-over-message">
-          {{ isWin ? '恭喜你达成目标！' : '很遗憾，回合已耗尽，未能达成目标。' }}
+          {{ isWin ? '恭喜你达成目标！' : '很遗憾，已用完 ' + maxTurn + ' 回合，未能在限定回合内达成目标。' }}
         </p>
         <button class="restart-btn" @click="handleRestart">重新开始</button>
       </div>
@@ -505,7 +505,7 @@ async function handleNextTurn() {
     if (response.isWin) {
       detailMessage += '\n\n🎉 恭喜！你达成了目标，游戏胜利！'
     } else if (response.isLose) {
-      detailMessage += '\n\n💔 回合已耗尽，游戏结束。'
+      detailMessage += `\n\n💔 已用完 ${response.maxTurn} 回合，游戏结束。`
     }
     
     showDetailMessage(detailMessage)

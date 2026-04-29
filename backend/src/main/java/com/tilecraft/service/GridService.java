@@ -229,6 +229,7 @@ public class GridService {
         }
         
         if (user.getTurn() > user.getMaxTurn()) {
+            user.setTurn(user.getMaxTurn());
             user.setStatus(GameStatus.LOSE);
         }
     }
