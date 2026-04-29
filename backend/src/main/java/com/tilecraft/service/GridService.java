@@ -79,6 +79,7 @@ public class GridService {
         gridCellRepository.save(cell);
         
         List<GridCell> cells = gridCellRepository.findByUserId(userId);
+        ruleService.updateCellStatuses(cells);
         
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
@@ -99,6 +100,7 @@ public class GridService {
         gridCellRepository.save(cell);
         
         List<GridCell> cells = gridCellRepository.findByUserId(userId);
+        ruleService.updateCellStatuses(cells);
         
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));

@@ -82,23 +82,60 @@ public class RuleService {
     public void updateCellStatuses(List<GridCell> cells) {
         TurnCalculationContext context = new TurnCalculationContext(cells, 0);
         
-        for (GridCell cell : cells) {
-            cell.setStatus(GridCell.CellStatus.NORMAL);
-        }
+        Map<String, GridCell> cellMap = context.getCellMap();
         
         step1IdentifyAllClusters(context);
-        step3CalculatePowerActivation(context);
         
         for (GridCell cell : cells) {
+            if (cell.getType() == GridCell.CellType.FARM) {
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
+                if (hasAdjacentPower) {
+                    cell.setStatus(GridCell.CellStatus.ENHANCED);
+                }
+            }
+            
             if (cell.getType() == GridCell.CellType.FACTORY) {
-                boolean hasAdjacentPower = hasAdjacentPower(cell, context.getCellMap());
+                boolean hasAdjacentPower = hasAdjacentPower(cell, cellMap);
                 if (!hasAdjacentPower) {
                     cell.setStatus(GridCell.CellStatus.SHUTDOWN);
                 }
             }
         }
         
+        calculateCombinationBonusStatuses(cells, cellMap);
+        
         applyClusterSizesToCells(context);
+    }
+    
+    private void calculateCombinationBonusStatuses(List<GridCell> cells, Map<String, GridCell> cellMap) {
+        for (GridCell cell : cells) {
+            if (cell.getType() == GridCell.CellType.FACTORY) {
+                int adjacentFarmCount = countAdjacentType(cell, GridCell.CellType.FARM, cellMap);
+                cell.setHasFarmCombinationBonus(adjacentFarmCount >= FACTORY_FARM_NEIGHBOR_THRESHOLD);
+            }
+        }
+        
+        Map<GridCell, Integer> powerReductions = new HashMap<>();
+        for (GridCell cell : cells) {
+            if (cell.getType() == GridCell.CellType.POWER) {
+                int adjacentFactoryCount = countAdjacentType(cell, GridCell.CellType.FACTORY, cellMap);
+                if (adjacentFactoryCount >= POWER_FACTORY_NEIGHBOR_THRESHOLD) {
+                    List<GridCell> adjacentFactories = getAdjacentCells(cell, cellMap).stream()
+                            .filter(c -> c.getType() == GridCell.CellType.FACTORY)
+                            .toList();
+                    for (GridCell factory : adjacentFactories) {
+                        int currentReduction = powerReductions.getOrDefault(factory, 0);
+                        powerReductions.put(factory, currentReduction + FACTORY_POWER_CONSUMPTION_REDUCTION);
+                    }
+                }
+            }
+        }
+        
+        for (GridCell cell : cells) {
+            if (cell.getType() == GridCell.CellType.FACTORY) {
+                cell.setPowerConsumptionReduction(powerReductions.getOrDefault(cell, 0));
+            }
+        }
     }
     
     private void step1IdentifyAllClusters(TurnCalculationContext context) {
