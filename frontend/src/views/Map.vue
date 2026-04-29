@@ -1,5 +1,20 @@
 <template>
   <div class="map-container" @click="closeMenu">
+    <div v-if="isWin || isLose" class="game-over-overlay">
+      <div class="game-over-panel" :class="{ win: isWin, lose: isLose }">
+        <h2 class="game-over-title">{{ isWin ? '🎉 胜利！' : '💔 失败' }}</h2>
+        <div class="game-over-stats">
+          <p>最终回合: {{ turn }} / {{ maxTurn }}</p>
+          <p>最终食物: {{ food }}</p>
+          <p>目标食物: {{ targetFood }}</p>
+        </div>
+        <p class="game-over-message">
+          {{ isWin ? '恭喜你达成目标！' : '很遗憾，回合已耗尽，未能达成目标。' }}
+        </p>
+        <button class="restart-btn" @click="handleRestart">重新开始</button>
+      </div>
+    </div>
+    
     <header class="header">
       <div class="header-left">
         <h1 class="logo">TileCraft</h1>
@@ -8,15 +23,26 @@
       <div class="game-stats">
         <div class="stat-item">
           <span class="stat-label">回合</span>
-          <span class="stat-value">{{ turn }}</span>
+          <span class="stat-value">{{ turn }} / {{ maxTurn }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">剩余回合</span>
+          <span class="stat-value" :class="remainingTurns <= 3 ? 'warning' : ''">{{ remainingTurns }}</span>
         </div>
         <div class="stat-item">
           <span class="stat-label">🍞 食物</span>
           <span class="stat-value food-value">{{ food }}</span>
         </div>
+        <div class="stat-item goal-item">
+          <span class="stat-label">🎯 目标</span>
+          <span class="stat-value goal-value">{{ food }} / {{ targetFood }}</span>
+          <div class="goal-progress-bar">
+            <div class="goal-progress-fill" :style="goalProgressStyle"></div>
+          </div>
+        </div>
       </div>
       <div class="header-right">
-        <button class="next-turn-btn" @click="handleNextTurn">下一回合</button>
+        <button class="next-turn-btn" @click="handleNextTurn" :disabled="isGameOver">下一回合</button>
         <button class="logout-btn" @click="handleLogout">退出登录</button>
       </div>
     </header>
@@ -32,6 +58,17 @@
         </div>
         
         <div class="rules-box">
+          <h3>🎯 游戏目标</h3>
+          <p class="goal-text">在 {{ maxTurn }} 回合内达到 {{ targetFood }} 食物</p>
+          
+          <h3>💰 放置成本</h3>
+          <ul class="cost-list">
+            <li>🌾 农田: 消耗 <strong>10</strong> 食物</li>
+            <li>⚡ 电站: 消耗 <strong>20</strong> 食物</li>
+            <li>🏭 工厂: 消耗 <strong>15</strong> 食物</li>
+          </ul>
+          <p class="note-text">提示: 删除格子只返还 50% 放置成本</p>
+          
           <h3>游戏规则</h3>
           <ul class="rules-list">
             <li>🌾 <strong>农田</strong>: 
@@ -165,26 +202,33 @@
             @click.stop
           >
             <h4>选择放置类型</h4>
+            <p class="menu-note">每种格子需要消耗食物</p>
             <button 
               class="menu-item"
               @click="placeSelectedType('FARM')"
+              :class="{ disabled: food < 10 }"
             >
               <span class="icon">🌾</span>
               <span>农田</span>
+              <span class="cost">-10 🍞</span>
             </button>
             <button 
               class="menu-item"
               @click="placeSelectedType('POWER')"
+              :class="{ disabled: food < 20 }"
             >
               <span class="icon">⚡</span>
               <span>电站</span>
+              <span class="cost">-20 🍞</span>
             </button>
             <button 
               class="menu-item"
               @click="placeSelectedType('FACTORY')"
+              :class="{ disabled: food < 15 }"
             >
               <span class="icon">🏭</span>
               <span>工厂</span>
+              <span class="cost">-15 🍞</span>
             </button>
             <button 
               class="menu-item cancel"
@@ -208,15 +252,20 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { getGrid, placeCell, advanceTurn, getTurnPreview } from '../api/grid'
+import { getGrid, placeCell, advanceTurn, getTurnPreview, clearCell as removeCell } from '../api/grid'
 
 const authStore = useAuthStore()
 const router = useRouter()
 
 const loading = ref(false)
 const cells = ref([])
-const food = ref(100)
+const food = ref(150)
 const turn = ref(1)
+const maxTurn = ref(10)
+const targetFood = ref(300)
+const status = ref('PLAYING')
+const isWin = ref(false)
+const isLose = ref(false)
 const turnPreview = ref(null)
 const message = ref('')
 const isError = ref(false)
@@ -228,6 +277,13 @@ const menuStyle = ref({})
 const gridContainerRef = ref(null)
 
 const GRID_SIZE = 20
+
+const remainingTurns = computed(() => Math.max(0, maxTurn.value - turn.value))
+const isGameOver = computed(() => isWin.value || isLose.value)
+const goalProgressStyle = computed(() => {
+  const progress = Math.min(100, (food.value / targetFood.value) * 100)
+  return { width: `${progress}%` }
+})
 
 const sortedCells = computed(() => {
   const result = []
@@ -242,13 +298,28 @@ const sortedCells = computed(() => {
   return result
 })
 
+function updateGameState(response) {
+  cells.value = response.cells
+  food.value = response.food
+  turn.value = response.turn
+  if (response.maxTurn !== undefined) {
+    maxTurn.value = response.maxTurn
+  }
+  if (response.targetFood !== undefined) {
+    targetFood.value = response.targetFood
+  }
+  if (response.status !== undefined) {
+    status.value = response.status
+    isWin.value = response.isWin || response.status === 'WIN'
+    isLose.value = response.isLose || response.status === 'LOSE'
+  }
+}
+
 async function loadGrid() {
   loading.value = true
   try {
     const response = await getGrid()
-    cells.value = response.cells
-    food.value = response.food
-    turn.value = response.turn
+    updateGameState(response)
     await loadTurnPreview()
   } catch (e) {
     showMessage(e.response?.data?.message || '加载地图失败', true)
@@ -314,10 +385,27 @@ function getCellTitle(cell) {
   }
   if (cell.type === 'EMPTY') {
     title += '\n点击选择放置类型'
+    title += '\n\n放置成本:'
+    title += '\n  🌾 农田: -10 食物'
+    title += '\n  ⚡ 电站: -20 食物'
+    title += '\n  🏭 工厂: -15 食物'
   } else {
+    const cost = getPlaceCost(cell.type)
+    const refund = Math.floor(cost * 0.5)
+    title += `\n\n放置成本: ${cost} 食物`
+    title += `\n移除返还: ${refund} 食物 (50%)`
     title += '\n点击清除'
   }
   return title
+}
+
+function getPlaceCost(type) {
+  switch (type) {
+    case 'FARM': return 10
+    case 'POWER': return 20
+    case 'FACTORY': return 15
+    default: return 0
+  }
 }
 
 function getTypeLabel(type) {
@@ -369,12 +457,15 @@ function closeMenu() {
 
 async function placeSelectedType(type) {
   if (!selectedCell.value) return
+  if (isGameOver.value) {
+    showMessage('游戏已结束，无法放置格子', true)
+    closeMenu()
+    return
+  }
   
   try {
     const response = await placeCell(selectedCell.value.x, selectedCell.value.y, type)
-    cells.value = response.cells
-    food.value = response.food
-    turn.value = response.turn
+    updateGameState(response)
     await loadTurnPreview()
     showMessage(`已放置${getTypeLabel(type)}`, false)
   } catch (e) {
@@ -385,35 +476,51 @@ async function placeSelectedType(type) {
 }
 
 async function clearCell(cell) {
+  if (isGameOver.value) {
+    showMessage('游戏已结束，无法清除格子', true)
+    return
+  }
+  
   try {
-    const response = await placeCell(cell.x, cell.y, 'EMPTY')
-    cells.value = response.cells
-    food.value = response.food
-    turn.value = response.turn
+    const response = await removeCell(cell.x, cell.y)
+    updateGameState(response)
     await loadTurnPreview()
-    showMessage('已清除', false)
+    showMessage('已清除（返还 50% 放置成本）', false)
   } catch (e) {
     showMessage(e.response?.data?.message || '操作失败', true)
   }
 }
 
 async function handleNextTurn() {
-  if (isAdvancing.value) return
+  if (isAdvancing.value || isGameOver.value) return
   
   isAdvancing.value = true
   try {
     const response = await advanceTurn()
-    cells.value = response.cells
-    food.value = response.food
-    turn.value = response.turn
+    updateGameState(response)
     await loadTurnPreview()
     
-    const detailMessage = formatTurnResult(response)
+    let detailMessage = formatTurnResult(response)
+    
+    if (response.isWin) {
+      detailMessage += '\n\n🎉 恭喜！你达成了目标，游戏胜利！'
+    } else if (response.isLose) {
+      detailMessage += '\n\n💔 回合已耗尽，游戏结束。'
+    }
+    
     showDetailMessage(detailMessage)
   } catch (e) {
     showMessage(e.response?.data?.message || '推进回合失败', true)
   } finally {
     isAdvancing.value = false
+  }
+}
+
+async function handleRestart() {
+  try {
+    window.location.reload()
+  } catch (e) {
+    showMessage('刷新页面重新开始游戏', false)
   }
 }
 
@@ -701,6 +808,37 @@ onMounted(() => {
   margin-top: 4px;
 }
 
+.goal-text {
+  font-size: 14px;
+  color: #667eea;
+  font-weight: bold;
+  padding: 10px;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  border-radius: 6px;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.cost-list {
+  list-style: none;
+  font-size: 13px;
+  color: #555;
+  margin-bottom: 8px;
+}
+
+.cost-list li {
+  padding: 4px 0;
+}
+
+.note-text {
+  font-size: 11px;
+  color: #e67e22;
+  font-style: italic;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed #ddd;
+}
+
 .legend-items {
   display: flex;
   flex-direction: column;
@@ -922,5 +1060,133 @@ onMounted(() => {
 
 .message.error {
   background: #e74c3c;
+}
+
+.game-over-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+  animation: fadeIn 0.3s;
+}
+
+.game-over-panel {
+  background: white;
+  border-radius: 16px;
+  padding: 40px;
+  text-align: center;
+  max-width: 400px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.game-over-panel.win .game-over-title {
+  color: #4caf50;
+}
+
+.game-over-panel.lose .game-over-title {
+  color: #f44336;
+}
+
+.game-over-title {
+  font-size: 32px;
+  margin-bottom: 20px;
+  font-weight: bold;
+}
+
+.game-over-stats {
+  background: #f5f5f5;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.game-over-stats p {
+  margin: 8px 0;
+  color: #555;
+  font-size: 14px;
+}
+
+.game-over-message {
+  color: #666;
+  margin-bottom: 24px;
+  line-height: 1.6;
+}
+
+.restart-btn {
+  padding: 14px 40px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: bold;
+  transition: all 0.3s;
+}
+
+.restart-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.goal-item {
+  position: relative;
+}
+
+.goal-progress-bar {
+  position: absolute;
+  bottom: -8px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: #e0e0e0;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.goal-progress-fill {
+  height: 100%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  transition: width 0.3s;
+  border-radius: 2px;
+}
+
+.stat-value.warning {
+  color: #f44336;
+  animation: pulse 1s infinite;
+}
+
+.menu-note {
+  font-size: 11px;
+  color: #999;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eee;
+}
+
+.menu-item .cost {
+  margin-left: auto;
+  font-size: 12px;
+  color: #e67e22;
+  font-weight: 600;
+}
+
+.menu-item.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.menu-item.disabled:hover {
+  background: transparent;
+}
+
+.stat-value.goal-value {
+  color: #667eea;
 }
 </style>
