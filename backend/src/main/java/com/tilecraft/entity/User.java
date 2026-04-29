@@ -26,6 +26,22 @@ public class User {
     @Column(nullable = false)
     private Integer turn = 1;
     
+    @Column(nullable = false)
+    private Integer maxTurn = 10;
+    
+    @Column(nullable = false)
+    private Integer targetFood = 300;
+    
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private GameStatus status = GameStatus.PLAYING;
+    
+    public enum GameStatus {
+        PLAYING,
+        WIN,
+        LOSE
+    }
+    
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
@@ -90,5 +106,29 @@ public class User {
     
     public void setTurn(Integer turn) {
         this.turn = turn;
+    }
+    
+    public Integer getMaxTurn() {
+        return maxTurn;
+    }
+    
+    public void setMaxTurn(Integer maxTurn) {
+        this.maxTurn = maxTurn;
+    }
+    
+    public Integer getTargetFood() {
+        return targetFood;
+    }
+    
+    public void setTargetFood(Integer targetFood) {
+        this.targetFood = targetFood;
+    }
+    
+    public GameStatus getStatus() {
+        return status;
+    }
+    
+    public void setStatus(GameStatus status) {
+        this.status = status;
     }
 }

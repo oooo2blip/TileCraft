@@ -15,6 +15,11 @@ public class TurnAdvanceResult {
     private Integer farmOutput;
     private Integer factoryConsumption;
     private List<String> shutdownFactories;
+    private Integer maxTurn;
+    private Integer targetFood;
+    private String status;
+    private Boolean isWin;
+    private Boolean isLose;
     
     public TurnAdvanceResult() {}
     
@@ -113,5 +118,45 @@ public class TurnAdvanceResult {
     
     public void setShutdownFactories(List<String> shutdownFactories) {
         this.shutdownFactories = shutdownFactories;
+    }
+    
+    public Integer getMaxTurn() {
+        return maxTurn;
+    }
+    
+    public void setMaxTurn(Integer maxTurn) {
+        this.maxTurn = maxTurn;
+    }
+    
+    public Integer getTargetFood() {
+        return targetFood;
+    }
+    
+    public void setTargetFood(Integer targetFood) {
+        this.targetFood = targetFood;
+    }
+    
+    public String getStatus() {
+        return status;
+    }
+    
+    public void setStatus(String status) {
+        this.status = status;
+    }
+    
+    public Boolean getIsWin() {
+        return isWin;
+    }
+    
+    public void setIsWin(Boolean isWin) {
+        this.isWin = isWin;
+    }
+    
+    public Boolean getIsLose() {
+        return isLose;
+    }
+    
+    public void setIsLose(Boolean isLose) {
+        this.isLose = isLose;
     }
 }

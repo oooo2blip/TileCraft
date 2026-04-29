@@ -16,6 +16,8 @@ com\tilecraft\dto\PlaceCellRequest.class
 com\tilecraft\entity\Cluster.class
 com\tilecraft\dto\GridResponse.class
 com\tilecraft\security\SecurityConfig.class
+com\tilecraft\service\GridService$1.class
+com\tilecraft\entity\User$GameStatus.class
 com\tilecraft\repository\GridCellRepository.class
 com\tilecraft\entity\User.class
 com\tilecraft\dto\TurnPreview.class
