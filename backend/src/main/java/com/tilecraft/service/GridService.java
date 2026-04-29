@@ -228,9 +228,32 @@ public class GridService {
             return;
         }
         
-        if (user.getTurn() >= user.getMaxTurn()) {
+        if (user.getTurn() > user.getMaxTurn()) {
             user.setStatus(GameStatus.LOSE);
         }
+    }
+    
+    @Transactional
+    public GridResponse resetGame(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        
+        user.setFood(150);
+        user.setTurn(1);
+        user.setStatus(GameStatus.PLAYING);
+        userRepository.save(user);
+        
+        List<GridCell> cells = gridCellRepository.findByUserId(userId);
+        for (GridCell cell : cells) {
+            cell.setType(GridCell.CellType.EMPTY);
+            gridCellRepository.save(cell);
+        }
+        
+        cells = gridCellRepository.findByUserId(userId);
+        ruleService.updateCellStatuses(cells);
+        
+        return new GridResponse(cells, user.getFood(), user.getTurn(), user.getMaxTurn(), 
+                user.getTargetFood(), user.getStatus().name());
     }
     
     public TurnPreview getTurnPreview(Long userId) {

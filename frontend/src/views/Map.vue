@@ -252,7 +252,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { getGrid, placeCell, advanceTurn, getTurnPreview, clearCell as removeCell } from '../api/grid'
+import { getGrid, placeCell, advanceTurn, getTurnPreview, clearCell as removeCell, resetGame } from '../api/grid'
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -518,9 +518,12 @@ async function handleNextTurn() {
 
 async function handleRestart() {
   try {
-    window.location.reload()
+    const response = await resetGame()
+    updateGameState(response)
+    await loadTurnPreview()
+    showMessage('游戏已重置，开始新的挑战！', false)
   } catch (e) {
-    showMessage('刷新页面重新开始游戏', false)
+    showMessage(e.response?.data?.message || '重置游戏失败', true)
   }
 }
 

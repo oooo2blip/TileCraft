@@ -40,10 +40,16 @@ export async function getTurnPreview() {
   return response.data
 }
 
+export async function resetGame() {
+  const response = await api.post('/reset')
+  return response.data
+}
+
 export default {
   getGrid,
   placeCell,
   clearCell,
   advanceTurn,
-  getTurnPreview
+  getTurnPreview,
+  resetGame
 }
