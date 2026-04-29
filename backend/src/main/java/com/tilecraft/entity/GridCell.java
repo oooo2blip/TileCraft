@@ -27,6 +27,9 @@ public class GridCell {
     @Transient
     private CellStatus status = CellStatus.NORMAL;
     
+    @Transient
+    private Integer clusterSize;
+    
     public enum CellType {
         EMPTY,
         FARM,
@@ -95,5 +98,13 @@ public class GridCell {
     
     public void setStatus(CellStatus status) {
         this.status = status;
+    }
+    
+    public Integer getClusterSize() {
+        return clusterSize;
+    }
+    
+    public void setClusterSize(Integer clusterSize) {
+        this.clusterSize = clusterSize;
     }
 }

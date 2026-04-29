@@ -36,16 +36,31 @@
           <ul class="rules-list">
             <li>🌾 <strong>农田</strong>: 
               <ul>
-                <li>每回合产出 +10 食物</li>
+                <li>每回合基础产出 +10 食物</li>
                 <li>相邻有电站时产出翻倍 (+20)</li>
+                <li><strong>连锁加成</strong>:</li>
+                <li>  - 连锁 ≥ 3 个: 每个农田额外 +5 食物</li>
+                <li>  - 连锁 ≥ 5 个: 每个农田再额外 +5 食物（可叠加）</li>
               </ul>
             </li>
-            <li>⚡ <strong>电站</strong>: 为相邻格子提供电力激活</li>
+            <li>⚡ <strong>电站</strong>: 
+              <ul>
+                <li>为相邻格子提供电力激活</li>
+                <li><strong>连锁组合</strong>: 周围 ≥ 2 个工厂时，相邻工厂消耗 -2 食物</li>
+              </ul>
+            </li>
             <li>🏭 <strong>工厂</strong>: 
               <ul>
                 <li>每回合消耗 5 食物</li>
                 <li>无电力时停工（不消耗也不产出）</li>
-                <li>食物不足时也停工（当前食物 + 农场产出 < 工厂消耗）</li>
+                <li>食物不足时也停工</li>
+                <li><strong>连锁组合</strong>: 周围 ≥ 2 个农田时，额外产出 +10 食物</li>
+              </ul>
+            </li>
+            <li>🔗 <strong>连锁系统</strong>:
+              <ul>
+                <li>相邻（上下左右）同类型格子组成一个连锁</li>
+                <li>鼠标悬停可查看当前格子所属连锁大小</li>
               </ul>
             </li>
             <li>⏭️ <strong>回合</strong>: 点击"下一回合"执行所有计算</li>
@@ -271,6 +286,9 @@ function getCellIcon(cell) {
 function getCellTitle(cell) {
   let title = `位置: (${cell.x}, ${cell.y})`
   title += `\n类型: ${getTypeLabel(cell.type)}`
+  if (cell.clusterSize && cell.type !== 'EMPTY') {
+    title += `\n连锁大小: ${cell.clusterSize} 个格子`
+  }
   if (cell.status !== 'NORMAL') {
     title += `\n状态: ${getStatusLabel(cell.status)}`
   }
