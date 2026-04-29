@@ -208,6 +208,7 @@ public class RuleService {
                 cell.getStatus() == GridCell.CellStatus.NORMAL) {
                 int adjacentFarmCount = countAdjacentType(cell, GridCell.CellType.FARM, cellMap);
                 if (adjacentFarmCount >= FACTORY_FARM_NEIGHBOR_THRESHOLD) {
+                    cell.setHasFarmCombinationBonus(true);
                     context.addFactoryFarmBonus(FACTORY_FARM_BONUS_OUTPUT);
                 }
             }
@@ -222,6 +223,9 @@ public class RuleService {
                                     c.getStatus() == GridCell.CellStatus.NORMAL)
                             .toList();
                     for (GridCell factory : adjacentFactories) {
+                        int currentReduction = factory.getPowerConsumptionReduction() != null ? 
+                                factory.getPowerConsumptionReduction() : 0;
+                        factory.setPowerConsumptionReduction(currentReduction + FACTORY_POWER_CONSUMPTION_REDUCTION);
                         context.addFactoryPowerReduction(factory, FACTORY_POWER_CONSUMPTION_REDUCTION);
                     }
                 }
@@ -356,6 +360,8 @@ public class RuleService {
             for (GridCell cell : cells) {
                 cell.setStatus(GridCell.CellStatus.NORMAL);
                 cell.setClusterSize(null);
+                cell.setHasFarmCombinationBonus(false);
+                cell.setPowerConsumptionReduction(0);
                 String key = cell.getX() + "," + cell.getY();
                 cellMap.put(key, cell);
             }
